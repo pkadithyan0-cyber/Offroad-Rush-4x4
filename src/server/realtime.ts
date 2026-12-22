@@ -10,8 +10,9 @@ import { setHub } from './hub';
 import { saveRace } from './results';
 import { Room, type RoomHost } from './room';
 import { getSettings } from './settings';
+import { redeemTicket, trustedOrigin, webOrigins } from './tickets';
 
-type GameSocket = Socket<ClientEvents, ServerEvents, object, { playerId: number }>;
+type GameSocket = Socket<ClientEvents, ServerEvents, object, { playerId: number; token: string }>;
 const fail = (error: string): Reply<never> => ({ ok: false, error });
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // nothing that looks alike
 
@@ -24,16 +25,15 @@ export function startRealtime(server: HttpServer) {
   const sockets = new Map<number, GameSocket>();
   const roomOf = (id: number) => { for (const r of rooms.values()) if (r.members.has(id)) return r; };
 
-  const io = new Server<ClientEvents, ServerEvents, object, { playerId: number }>(server, {
+  const io = new Server<ClientEvents, ServerEvents, object, { playerId: number; token: string }>(server, {
     maxHttpBufferSize: 10_000,
     destroyUpgrade: false, // Next.js uses WebSockets too, while developing
     pingInterval: 10_000, pingTimeout: 10_000,
     allowRequest: (req, done) => {
       const { origin, host } = req.headers;
-      let same = !origin;
-      try { same ||= new URL(origin!).host === host; } catch { /* not a valid origin */ }
-      done(null, same);
+      done(null, !origin || trustedOrigin(origin, host));
     },
+    cors: webOrigins().length ? { origin: webOrigins() } : undefined,
   });
 
   const host: RoomHost = {
@@ -65,15 +65,16 @@ export function startRealtime(server: HttpServer) {
   }
 
   io.use((socket, next) => {
-    const player = playerFromToken(readCookie(socket.handshake.headers.cookie, COOKIES.player));
+    const token = redeemTicket(socket.handshake.auth.ticket) ?? readCookie(socket.handshake.headers.cookie, COOKIES.player);
+    const player = playerFromToken(token);
     if (!player) return next(new Error('signed-out'));
     socket.data.playerId = player.id;
+    socket.data.token = token!;
     next();
   });
 
   io.on('connection', (socket) => {
-    const { playerId: id } = socket.data;
-    const token = readCookie(socket.handshake.headers.cookie, COOKIES.player);
+    const { playerId: id, token } = socket.data;
     const older = sockets.get(id);
     sockets.set(id, socket);
     if (older) {

@@ -15,7 +15,7 @@ let server: ChildProcess;
 
 before(async () => {
   server = spawn(process.execPath, ['--import', 'tsx', 'src/server/index.ts'], {
-    env: { ...process.env, PORT: String(PORT), NODE_ENV: 'production', DATABASE_FILE: join(folder, 'test.db'), ADMIN_USERNAME: 'boss', ADMIN_PASSWORD: PASSWORD }, stdio: ['ignore', 'pipe', 'inherit'],
+    env: { ...process.env, PORT: String(PORT), NODE_ENV: 'production', DATABASE_FILE: join(folder, 'test.db'), ADMIN_USERNAME: 'boss', ADMIN_PASSWORD: PASSWORD, WEB_ORIGIN: 'https://site.example' }, stdio: ['ignore', 'pipe', 'inherit'],
   });
   await new Promise<void>((resolve, reject) => {
     server.stdout!.on('data', (d) => { if (String(d).includes('OFFROAD RUSH')) resolve(); });
@@ -159,4 +159,21 @@ test('rooms, a synchronized race start, live positions, reconnecting and admin c
   await admin.call('PUT', '/api/admin/settings', { maintenance: false });
   assert.ok((await host.socket.emitWithAck('room:create', { mode: 'solo', settings })).ok);
   host.socket.disconnect();
+});
+
+test('players whose page comes from the other site', async () => {
+  const c = new Client(), site = { origin: 'https://site.example' };
+  assert.equal((await c.call('POST', '/api/auth/guest', undefined, { origin: 'https://evil.example' })).status, 403);
+  assert.equal((await c.call('POST', '/api/auth/guest', undefined, site)).status, 200);
+  assert.equal((await new Client().call('POST', '/api/ticket', undefined, site)).status, 401);
+  const { ticket } = (await c.call('POST', '/api/ticket', undefined, site)).data;
+  const join = (auth: object, origin: string) => new Promise<string>((resolve) => {
+    const s = io(URL_, { auth, extraHeaders: { origin }, forceNew: true, transports: ['websocket'], reconnection: false });
+    s.once('room:state', () => { s.disconnect(); resolve('in'); });
+    s.once('connect_error', (e) => { s.disconnect(); resolve(e.message); });
+  });
+  assert.notEqual(await join({ ticket }, 'https://evil.example'), 'in');
+  assert.equal(await join({ ticket }, site.origin), 'in');
+  assert.equal(await join({ ticket }, site.origin), 'signed-out', 'a pass works once');
+  assert.equal(await join({}, site.origin), 'signed-out');
 });

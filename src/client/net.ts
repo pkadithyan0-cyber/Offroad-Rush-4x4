@@ -2,6 +2,7 @@
 // The live connection to the game server, and signing in.
 import { io, type Socket } from 'socket.io-client';
 import type { ClientEvents, Profile, Reply, RoomState, ServerEvents } from '@/shared/protocol';
+import { GAME_SERVER } from '@/shared/online';
 import { api } from './api';
 import { notify, store } from './store';
 
@@ -25,10 +26,21 @@ async function syncClock(s: Socket<ServerEvents, ClientEvents>) {
   }
 }
 
+/** Browsers do not send the sign-in cookie to another address, so each connection asks for a pass first. */
+async function getTicket(send: (auth: { ticket?: string }) => void) {
+  for (;;) {
+    try { return send(await api<{ ticket: string }>('ticket', 'POST')); } catch (error) {
+      if ((error as { status?: number }).status === 401) return send({}); // signed out
+    }
+    await new Promise((r) => setTimeout(r, 2000));
+    if (!socket) return;
+  }
+}
+
 export function connect(): Socket<ServerEvents, ClientEvents> {
   if (socket) return socket;
   store.set({ connection: 'connecting', ended: null });
-  const s = (socket = io({ transports: ['websocket', 'polling'] }));
+  const s = (socket = GAME_SERVER ? io(GAME_SERVER, { transports: ['websocket', 'polling'], auth: (send) => void getTicket(send) }) : io({ transports: ['websocket', 'polling'] }));
   s.on('connect', () => { store.set({ connection: 'on' }); void syncClock(s); });
   s.on('disconnect', () => { if (socket === s) store.set({ connection: 'connecting' }); });
   s.on('connect_error', (error) => {

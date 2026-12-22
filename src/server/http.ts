@@ -2,7 +2,9 @@
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import { adminFromToken, COOKIES, createSession, endSession, playerFromToken, SESSION_SECONDS, type SessionKind } from './auth';
+import { GAME_SERVER } from '@/shared/online';
 import { run } from './db';
+import { trustedOrigin } from './tickets';
 
 export class ApiError extends Error {
   constructor(readonly status: number, message: string) { super(message); }
@@ -16,7 +18,7 @@ export function route<C = unknown>(handler: Handler<C>) {
     try {
       if (request.method !== 'GET') {
         const origin = request.headers.get('origin');
-        if (origin && new URL(origin).host !== request.headers.get('host')) throw new ApiError(403, 'This request came from another website.');
+        if (origin && !trustedOrigin(origin, request.headers.get('host'))) throw new ApiError(403, 'This request came from another website.');
       }
       return NextResponse.json((await handler(request, context)) ?? { ok: true }, { headers: { 'Cache-Control': 'no-store' } });
     } catch (error) {
@@ -58,7 +60,14 @@ export async function closeSession(kind: SessionKind) {
 }
 
 export const currentPlayer = async () => playerFromToken((await cookies()).get(COOKIES.player)?.value);
-export const currentAdmin = async () => adminFromToken((await cookies()).get(COOKIES.admin)?.value);
+export async function currentAdmin(): Promise<{ username: string } | null> {
+  const token = (await cookies()).get(COOKIES.admin)?.value;
+  if (!GAME_SERVER) return adminFromToken(token);
+  // This page is not on the game server, so ask it.
+  if (!token || !/^[\w-]+$/.test(token)) return null;
+  const reply = await fetch(`${GAME_SERVER}/api/admin/me`, { headers: { cookie: `${COOKIES.admin}=${token}` }, cache: 'no-store' }).catch(() => null);
+  return reply?.ok ? await reply.json() as { username: string } : null;
+}
 export async function requirePlayer() {
   const player = await currentPlayer();
   if (!player) throw new ApiError(401, 'Sign in to continue.');

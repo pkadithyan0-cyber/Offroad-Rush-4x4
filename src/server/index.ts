@@ -22,7 +22,9 @@ server.on('request', (req, res) => {
   if (req.url?.startsWith('/socket.io')) return; // answered by Socket.IO
   // The real address, for rate limits. Behind a reverse proxy, set TRUST_PROXY=1.
   const forwarded = process.env.TRUST_PROXY === '1' ? String(req.headers['x-forwarded-for'] ?? '').split(',').at(-1)?.trim() : '';
-  req.headers['x-client-ip'] = forwarded || req.socket.remoteAddress || 'unknown';
+  // Requests that come through the Vercel site carry the player's own address.
+  const key = process.env.PROXY_KEY, viaSite = !!key && req.headers['x-proxy-key'] === key ? String(req.headers['x-player-ip'] ?? '') : '';
+  req.headers['x-client-ip'] = viaSite || forwarded || req.socket.remoteAddress || 'unknown';
   void handle(req, res);
 });
 const realtime = startRealtime(server);

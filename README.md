@@ -21,6 +21,15 @@ The terminal shows the address for this computer and for a phone on the same Wi-
 | `npm test` | All tests. Run `npm run build` first, because one test uses the production server |
 | `npm run typecheck` | TypeScript check |
 
+## Put it online
+
+Vercel shows the site, but it cannot run the game server (rooms, accounts, results). That part runs on Render, set up by `render.yaml`.
+
+1. On Render: New, Blueprint, choose this project. Fill in `ADMIN_USERNAME` and `ADMIN_PASSWORD`. Wait until the service is live, then copy its address and the value of `PROXY_KEY` (under Environment).
+2. On Vercel: Settings, Environment Variables. Add `NEXT_PUBLIC_GAME_SERVER_URL` (the Render address) and `PROXY_KEY` (the same value). Then redeploy.
+
+If the Vercel address changes, change `WEB_ORIGIN` on Render. Render's free plan sleeps when nobody plays (the first visit then takes about a minute) and forgets accounts and results at each restart. `render.yaml` shows how to keep them on a paid plan.
+
 ## Controls
 
 | | PC | Android |

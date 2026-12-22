@@ -1,0 +1,28 @@
+# The game server on Render. The Vercel site passes accounts, results and races to it.
+services:
+  - type: web
+    name: offroad-rush-server
+    runtime: node
+    plan: free # sleeps when nobody plays, and forgets accounts and results at each restart
+    region: singapore
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/config
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: TRUST_PROXY
+        value: "1"
+      - key: WEB_ORIGIN
+        value: https://offroad-rush-4x4.vercel.app
+      - key: PROXY_KEY
+        generateValue: true
+      - key: ADMIN_USERNAME
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+    # To keep accounts and results, change the plan to "starter" and remove the # signs below.
+    # disk:
+    #   name: data
+    #   mountPath: /opt/render/project/src/data
+    #   sizeGB: 1
