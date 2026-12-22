@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#20261c" />
+    <title>OFFROAD RUSH 4x4</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="game"></canvas>
+
+    <div id="speed"><b id="speed-value">0</b><span>km/h</span></div>
+    <button id="reset" type="button" aria-label="Put the jeep back on the track">Reset<kbd>R</kbd></button>
+    <div id="hint">
+      <kbd>W</kbd> accelerate <kbd>S</kbd> reverse <kbd>A</kbd><kbd>D</kbd> steer <kbd>Space</kbd> brake
+    </div>
+    <div id="flipped" hidden>Stuck? Press Reset to put the jeep back on the track.</div>
+
+    <div id="touch">
+      <div class="pad">
+        <button type="button" data-control="left" aria-label="Steer left"><svg viewBox="0 0 24 24"><path d="M16 4 6 12l10 8z" /></svg></button>
+        <button type="button" data-control="right" aria-label="Steer right"><svg viewBox="0 0 24 24"><path d="m8 4 10 8-10 8z" /></svg></button>
+      </div>
+      <div class="pad">
+        <button type="button" data-control="brake" class="brake">Brake</button>
+        <button type="button" data-control="reverse">Rev</button>
+        <button type="button" data-control="forward" class="gas">Gas</button>
+      </div>
+    </div>
+
+    <div id="loading">
+      <h1>OFFROAD RUSH <em>4x4</em></h1>
+      <p id="loading-text">Building the mountain track…</p>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
